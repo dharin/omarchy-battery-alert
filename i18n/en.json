@@ -1,6 +1,13 @@
 {
   "title": "Battery critically low",
   "body": "Plug into a power outlet to keep going.",
+  "close": "Close",
+  "dismissHint": "Press Esc or select Close to dismiss.",
+  "health.title": "Battery health",
+  "health.value": "%1%",
+  "health.good": "Battery health is good; no action is needed.",
+  "health.degraded": "Capacity is below 80%; consider replacing the battery.",
+  "health.unavailable": "Battery health information is unavailable.",
   "percent": "%1%",
   "hint": "Connect the power cord",
   "notification.lowTitle": "Battery critically low",

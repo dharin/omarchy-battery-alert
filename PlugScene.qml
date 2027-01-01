@@ -28,14 +28,13 @@ Item {
 
   SequentialAnimation {
     id: connectLoop
-    running: root.active
+    running: root.active && !Style.reduceMotion
     loops: Animation.Infinite
 
     ParallelAnimation {
       NumberAnimation {
         target: root
         property: "approach"
-        from: 0
         to: 0.92
         duration: Style.duration(900)
         easing.type: Easing.Bezier
@@ -44,7 +43,6 @@ Item {
       NumberAnimation {
         target: root
         property: "glow"
-        from: 0
         to: 1
         duration: Style.duration(900)
         easing.type: Easing.OutCubic
@@ -78,7 +76,7 @@ Item {
       connectLoop.stop()
       approach = 0
       glow = 0
-    } else if (!connectLoop.running) {
+    } else if (!Style.reduceMotion && !connectLoop.running) {
       connectLoop.restart()
     }
   }

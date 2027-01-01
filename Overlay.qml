@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "Model.js" as Model
 
 // Critical battery overlay: maps on every output while the pack is below 5%
 // and discharging. Clears the moment charging starts. Layer-shell Overlay so
@@ -20,6 +21,9 @@ Item {
   // Demo / IPC override so the alert can be previewed without draining.
   property bool forceShow: false
   property bool lowNotified: false
+  property bool dismissed: false
+  property int batteryHealthPercent: -1
+  property bool batteryHealthRequested: false
 
   readonly property int thresholdPercent: 5
 
@@ -38,8 +42,10 @@ Item {
     var d = root.batteryDevice
     return !!(d && d.isPresent && d.state === UPowerDeviceState.Discharging)
   }
-  readonly property bool critical: root.forceShow
-    || (root.percent >= 0 && root.percent < root.thresholdPercent && root.discharging)
+  readonly property bool batteryCritical: root.percent >= 0
+    && root.percent < root.thresholdPercent && root.discharging
+  readonly property bool critical: Model.shouldShow(root.batteryCritical, root.forceShow, root.dismissed)
+  readonly property string healthAdviceKey: Model.healthAdviceKey(root.batteryHealthPercent)
   // Demo latch keeps the real percent; present a critical readout so the card
   // does not claim "87% critically low" during previews.
   readonly property int displayPercent: {
@@ -51,6 +57,15 @@ Item {
   Commons.Translations {
     id: strings
     directory: Qt.resolvedUrl("i18n")
+  }
+
+  Process {
+    id: batteryHealthProcess
+    command: ["omarchy-battery-status", "--shell"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.batteryHealthPercent = Model.batteryHealthPercent(text)
+    }
   }
 
   Process {
@@ -105,6 +120,12 @@ Item {
     root.wasCharging = root.charging
   }
 
+  function readBatteryHealth() {
+    if (root.batteryHealthRequested || batteryHealthProcess.running) return
+    root.batteryHealthRequested = true
+    batteryHealthProcess.running = true
+  }
+
   Timer {
     interval: 15000
     running: true
@@ -115,12 +136,13 @@ Item {
 
   ShellIpc {
     target: "io.github.dharin.battery-alert"
-    function show(): string { root.forceShow = true; return "ok" }
-    function hide(): string { root.forceShow = false; return "ok" }
+    function show(): string { root.dismissed = false; root.forceShow = true; return "ok" }
+    function hide(): string { root.dismiss(); return "ok" }
     function state(): string {
       return JSON.stringify({
         critical: root.critical,
         forceShow: root.forceShow,
+        dismissed: root.dismissed,
         percent: root.percent,
         discharging: root.discharging
       })
@@ -132,6 +154,7 @@ Item {
   function open(payloadJson) {
     var payload = ({})
     try { payload = JSON.parse(payloadJson || "{}") || ({}) } catch (e) { payload = ({}) }
+    root.dismissed = false
     if (payload.demo === true || payload.demo === "true") root.forceShow = true
     return true
   }
@@ -140,8 +163,16 @@ Item {
 
   function dismiss() {
     root.forceShow = false
+    root.dismissed = true
     if (root.shell && typeof root.shell.hide === "function")
       root.shell.hide((root.manifest && root.manifest.id) || "io.github.dharin.battery-alert")
+  }
+
+  onBatteryCriticalChanged: if (!root.batteryCritical) root.dismissed = false
+  onCriticalChanged: if (root.critical) root.readBatteryHealth()
+
+  Component.onCompleted: {
+    if (root.critical) root.readBatteryHealth()
   }
 
   Connections {
@@ -191,9 +222,15 @@ Item {
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.82)
         opacity: root.critical ? 1 : 0
+        focus: true
 
         Behavior on opacity {
           NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic }
+        }
+
+        Keys.onEscapePressed: function(event) {
+          event.accepted = true
+          root.dismiss()
         }
 
         MouseArea {
@@ -267,6 +304,54 @@ Item {
             font.pixelSize: Style.font.body
           }
 
+          Rectangle {
+            width: parent.width
+            height: Style.space(1)
+            color: Util.alpha(Commons.Color.popups.text, 0.2)
+          }
+
+          Column {
+            width: parent.width
+            spacing: Style.space(4)
+
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              text: strings.t("health.title")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+              font.bold: true
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              text: root.batteryHealthPercent >= 0
+                ? strings.t("health.value").arg(Commons.I18n.formatNumber(root.batteryHealthPercent))
+                : strings.t("health.unavailable")
+              color: Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+
+            Text {
+              visible: root.batteryHealthPercent >= 0
+              textFormat: Text.PlainText
+              width: parent.width
+              horizontalAlignment: Text.AlignHCenter
+              wrapMode: Text.WordWrap
+              text: root.healthAdviceKey === "good"
+                ? strings.t("health.good")
+                : strings.t("health.degraded")
+              color: Util.alpha(Commons.Color.popups.text, 0.8)
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+            }
+          }
+
           PlugScene {
             anchors.horizontalCenter: parent.horizontalCenter
             active: root.critical
@@ -279,6 +364,30 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: strings.t("hint")
+            color: Util.alpha(Commons.Color.popups.text, 0.7)
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+
+          Button {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: strings.t("close")
+            bordered: true
+            focusable: true
+            foreground: Commons.Color.popups.text
+            onClicked: root.dismiss()
+
+            Keys.onEscapePressed: function(event) {
+              event.accepted = true
+              root.dismiss()
+            }
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            text: strings.t("dismissHint")
             color: Util.alpha(Commons.Color.popups.text, 0.7)
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
