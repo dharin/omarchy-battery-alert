@@ -158,10 +158,14 @@ Item {
     return true
   }
 
-  function close() { root.forceShow = false }
+  function close() {
+    if (root.forceShow && Model.shouldLatchDismissal(root.forceShow, root.batteryCritical))
+      root.dismissed = true
+    root.forceShow = false
+  }
 
   function dismiss() {
-    if (Model.shouldLatchDismissal(root.forceShow))
+    if (Model.shouldLatchDismissal(root.forceShow, root.batteryCritical))
       root.dismissed = true
     root.forceShow = false
     if (root.shell && typeof root.shell.hide === "function")
