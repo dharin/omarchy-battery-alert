@@ -1,0 +1,10 @@
+{
+  "title": "Battery critically low",
+  "body": "Plug into a power outlet to keep going.",
+  "percent": "%1%",
+  "hint": "Connect the power cord",
+  "notification.lowTitle": "Battery critically low",
+  "notification.lowBody": "Battery is below 5%. Connect a power cord now.",
+  "notification.chargingTitle": "Charging started",
+  "notification.chargingBody": "Power cord connected. Your battery is charging."
+}

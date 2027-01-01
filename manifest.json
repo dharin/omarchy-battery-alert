@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.dharin.battery-alert",
+  "name": "Battery Alert",
+  "version": "1.0.0",
+  "author": "dharin",
+  "license": "MIT",
+  "description": "Critical fullscreen alert when the battery falls below 5% while unplugged, with an Omarchy-style US power-plug animation. Clears as soon as charging starts.",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Overlay.qml"
+  }
+}
