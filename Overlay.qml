@@ -136,7 +136,7 @@ Item {
 
   ShellIpc {
     target: "io.github.dharin.battery-alert"
-    function show(): string { root.dismissed = false; root.forceShow = true; return "ok" }
+    function show(): string { root.forceShow = true; return "ok" }
     function hide(): string { root.dismiss(); return "ok" }
     function state(): string {
       return JSON.stringify({
@@ -154,7 +154,6 @@ Item {
   function open(payloadJson) {
     var payload = ({})
     try { payload = JSON.parse(payloadJson || "{}") || ({}) } catch (e) { payload = ({}) }
-    root.dismissed = false
     if (payload.demo === true || payload.demo === "true") root.forceShow = true
     return true
   }
@@ -162,8 +161,9 @@ Item {
   function close() { root.forceShow = false }
 
   function dismiss() {
+    if (Model.shouldLatchDismissal(root.forceShow))
+      root.dismissed = true
     root.forceShow = false
-    root.dismissed = true
     if (root.shell && typeof root.shell.hide === "function")
       root.shell.hide((root.manifest && root.manifest.id) || "io.github.dharin.battery-alert")
   }

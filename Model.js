@@ -14,5 +14,18 @@ function healthAdviceKey(percent) {
 }
 
 function shouldShow(batteryCritical, previewMode, dismissed) {
-  return !dismissed && (batteryCritical || previewMode)
+  return previewMode || (batteryCritical && !dismissed)
+}
+
+function shouldLatchDismissal(previewMode) {
+  return !previewMode
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    batteryHealthPercent: batteryHealthPercent,
+    healthAdviceKey: healthAdviceKey,
+    shouldShow: shouldShow,
+    shouldLatchDismissal: shouldLatchDismissal
+  }
 }
